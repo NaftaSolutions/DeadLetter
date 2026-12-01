@@ -3,6 +3,7 @@ packages:
   - crates/*
 minimumReleaseAgeExclude:
   - lucide-react@1.70.0
-onlyBuiltDependencies:
-  - electron
-  - esbuild
+# Dependency install scripts must be listed, or pnpm fails the install. electron-winstaller only
+# serves the Squirrel target, which we do not build.
+allowBuilds:
+  electron-winstaller: false

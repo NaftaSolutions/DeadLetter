@@ -20,3 +20,6 @@
 
 ## Commits
 Commit per major tasks - do not bloat commit history nor make pointless commits (without asking)
+
+## Releases
+When a change is something users will notice, add a change file in `.changeset/` with it (format in CONTRIBUTING.md). Never edit version numbers or `CHANGELOG.md` by hand.

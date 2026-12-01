@@ -17,33 +17,29 @@ test('sidebar lists files of both formats and hides unrelated json', async () =>
         'package.json': '{"name":"noise"}'
       }
     },
-    async ({ page, shot, pageErrors }) => {
+    async ({ page, pageErrors }) => {
       const tree = page.locator('[role=tree]')
       await eventually(async () => /Auth/.test(await tree.innerText()), 'tree populated')
       const text = await tree.innerText()
       assert.match(text, /Ping/)
       assert.doesNotMatch(text, /noise|package/)
-      await shot('01-sidebar')
       assert.deepEqual(pageErrors, [])
     }
   )
 })
 
 test('open, edit, send and save an .http request without losing disabled headers', async () => {
-  await withApp({ files: { 'login.http': '' } }, async ({ page, ws, api, shot }) => {
+  await withApp({ files: { 'login.http': '' } }, async ({ page, ws, api }) => {
     writeFileSync(join(ws, 'login.http'), LOGIN_HTTP.replace('http://127.0.0.1:1', api))
     const url = page.getByLabel('Request URL')
     await page.locator('button[title="login.http"]').click()
     await eventually(async () => (await url.inputValue()).endsWith('/login'), 'request opened')
-    await shot('02-request-open')
 
     await page.getByRole('button', { name: /^Send/ }).click()
     await page.getByText(/"ok":\s?true/).waitFor({ timeout: 8000 })
-    await shot('03-response')
 
     await url.fill(`${api}/login2`)
     await page.getByText('● unsaved').waitFor()
-    await shot('04-unsaved')
     await page.keyboard.press('Control+s')
     await page.getByText('● unsaved').waitFor({ state: 'hidden' })
 
@@ -55,7 +51,7 @@ test('open, edit, send and save an .http request without losing disabled headers
 })
 
 test('settings choose the format of new requests', async () => {
-  await withApp({}, async ({ page, ws, userData, shot }) => {
+  await withApp({}, async ({ page, ws, userData }) => {
     const create = async (name: string): Promise<void> => {
       await page.getByRole('button', { name: 'New request', exact: true }).click()
       await page.getByLabel('New request name').fill(name)
@@ -72,14 +68,12 @@ test('settings choose the format of new requests', async () => {
       () => JSON.parse(read(join(userData, 'settings.json'))).preferredFormat === 'json',
       'preference persisted'
     )
-    await shot('05-settings')
     await page.keyboard.press('Escape')
 
     await create('Make order')
     await eventually(() => existsSync(join(ws, 'Make-order.json')), '.json created after switching')
     const created = JSON.parse(read(join(ws, 'Make-order.json')))
     assert.equal(created.name, 'Make order')
-    await shot('06-both-formats')
   })
 })
 
@@ -135,11 +129,10 @@ test('rename keeps the editor on the file; delete closes it; folders work', asyn
 
 test('a .http file with several requests is shown but refused, never truncated', async () => {
   const multi = '### a\nGET http://x/a\n\n### b\nGET http://x/b\n'
-  await withApp({ files: { 'multi.http': multi } }, async ({ page, ws, shot }) => {
+  await withApp({ files: { 'multi.http': multi } }, async ({ page, ws }) => {
     await page.locator('button[title="multi.http"]').click()
     await page.getByRole('alert').waitFor()
     assert.match(await page.getByRole('alert').innerText(), /several requests/)
-    await shot('07-error-banner')
     assert.equal(read(join(ws, 'multi.http')), multi)
   })
 })

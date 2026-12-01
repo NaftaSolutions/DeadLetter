@@ -1,3 +1,4 @@
+import { once } from 'node:events'
 import { createRequire } from 'node:module'
 import { createServer, type Server } from 'node:http'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -9,7 +10,6 @@ import { _electron, type ElectronApplication, type Page } from 'playwright-core'
 const here = dirname(fileURLToPath(import.meta.url))
 const desktopDir = resolve(here, '..')
 const electronPath = createRequire(import.meta.url)('electron') as string
-export const screenshotDir = join(desktopDir, 'test-results')
 
 export const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
@@ -38,7 +38,6 @@ export interface Ctx {
   /** Base URL of a local echo server for Send tests. */
   api: string
   pageErrors: string[]
-  shot: (name: string) => Promise<void>
 }
 
 interface Options {
@@ -46,6 +45,23 @@ interface Options {
   preferredFormat?: 'json' | 'http'
   /** Extra environment for the app, e.g. a fake home directory. */
   env?: Record<string, string>
+}
+
+// macOS throttles a window it considers hidden, which stalls the animation frames Playwright
+// waits on before it clicks.
+const NO_THROTTLING = [
+  '--disable-renderer-backgrounding',
+  '--disable-backgrounding-occluded-windows',
+  '--disable-background-timer-throttling'
+]
+
+/** Windows keeps files locked briefly after Electron exits; a leftover temp folder must not fail a test. */
+function removeTemp(dir: string): void {
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  } catch (e) {
+    console.warn(`Could not remove ${dir}: ${String(e)}`)
+  }
 }
 
 /** Starts the built app against a temp workspace + local API, runs `fn`, always cleans up. */
@@ -90,7 +106,7 @@ export async function withApp(opts: Options, fn: (ctx: Ctx) => Promise<void>): P
 
   const app = await _electron.launch({
     executablePath: electronPath,
-    args: [`--user-data-dir=${userData}`, desktopDir],
+    args: [...NO_THROTTLING, `--user-data-dir=${userData}`, desktopDir],
     env: { ...process.env, ...opts.env } as Record<string, string>
   })
   const proc = app.process()
@@ -99,21 +115,28 @@ export async function withApp(opts: Options, fn: (ctx: Ctx) => Promise<void>): P
     const pageErrors: string[] = []
     page.on('pageerror', (e) => pageErrors.push(String(e)))
     page.on('console', (m) => m.type() === 'error' && pageErrors.push(m.text()))
-    page.on('dialog', (d) => d.accept().catch(() => {}))
+    // Shorter than the test timeout, so a stuck step fails naming itself.
+    page.setDefaultTimeout(30_000)
     await page.waitForSelector('[role=tree]')
-    mkdirSync(screenshotDir, { recursive: true })
-    const shot = async (name: string): Promise<void> => {
-      await page.screenshot({ path: join(screenshotDir, `${name}.png`) })
-    }
-    await fn({ app, page, ws, userData, api: `http://127.0.0.1:${port}`, pageErrors, shot })
+    // Always confirm. A native confirm box can block the window where nothing can dismiss it.
+    await page.evaluate(() => {
+      window.confirm = () => true
+    })
+    await fn({ app, page, ws, userData, api: `http://127.0.0.1:${port}`, pageErrors })
   } finally {
-    // A dirty window pops a native "discard?" box on close; never let a test hang on it.
-    await app.evaluate(({ dialog }) => {
-      dialog.showMessageBoxSync = () => 0
-    }).catch(() => {})
-    await Promise.race([app.close(), sleep(5000)])
-    proc.kill()
+    // A dirty window pops a native "discard?" box on close; never let a test hang on it, or on
+    // an app that has stopped responding.
+    const quit = app
+      .evaluate(({ dialog }) => {
+        dialog.showMessageBoxSync = () => 0
+      })
+      .then(() => app.close())
+      .catch(() => {})
+    await Promise.race([quit, sleep(5000)])
+    const exited = proc.exitCode !== null || proc.signalCode !== null ? Promise.resolve() : once(proc, 'exit')
+    proc.kill('SIGKILL')
+    await Promise.race([exited, sleep(5000)])
     server.close()
-    rmSync(root, { recursive: true, force: true })
+    removeTemp(root)
   }
 }

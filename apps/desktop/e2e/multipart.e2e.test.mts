@@ -7,7 +7,7 @@ import { eventually, withApp } from './harness.mts'
 const read = (p: string): string => readFileSync(p, 'utf8')
 
 test('multipart form-data: text fields are sent with CRLF boundaries and reopen in Form-data mode', async () => {
-  await withApp({ files: { 'u.http': '### U\nPOST http://x\n' } }, async ({ app, page, ws, api, shot, pageErrors }) => {
+  await withApp({ files: { 'u.http': '### U\nPOST http://x\n' } }, async ({ app, page, ws, api, pageErrors }) => {
     await page.locator('button[title="u.http"]').click()
     const url = page.getByLabel('Request URL')
     await eventually(async () => (await url.inputValue()) === 'http://x', 'request opened')
@@ -20,7 +20,6 @@ test('multipart form-data: text fields are sent with CRLF boundaries and reopen 
     await page.getByLabel('Field 1 value').fill('two words')
     await page.getByLabel('Field 2 name').fill('id')
     await page.getByLabel('Field 2 value').fill('{{missing}}')
-    await shot('15-body-formdata')
 
     await page.getByRole('button', { name: /^Send/ }).click()
     await page.getByText(/Undefined variable: \{\{missing\}\}/).waitFor({ timeout: 8000 })
@@ -32,7 +31,11 @@ test('multipart form-data: text fields are sent with CRLF boundaries and reopen 
     // The echo shows the raw body JSON-escaped; copy it (Monaco wraps long lines) and check every
     // line break reached the server as CRLF.
     await page.getByRole('button', { name: 'Copy', exact: true }).click()
-    const shown = await app.evaluate(({ clipboard }) => clipboard.readText())
+    // The clipboard write is asynchronous, so wait for it to land.
+    const shown = await eventually(async () => {
+      const text = await app.evaluate(({ clipboard }) => clipboard.readText())
+      return text.includes('DeadLetterFormBoundary') ? text : ''
+    }, 'response body on the clipboard')
     assert.match(shown, /name=\\"title\\"\\r\\n\\r\\ntwo words\\r\\n/)
     assert.match(shown, /name=\\"id\\"\\r\\n\\r\\n7\\r\\n/)
     assert.match(shown, /----DeadLetterFormBoundary--\\r\\n/)

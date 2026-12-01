@@ -10,7 +10,8 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-napi = { version = "3", default-features = false, features = ["napi4", "tokio_rt"] }
+# dyn-symbols resolves Node's symbols at runtime, so test binaries link on Linux and macOS too.
+napi = { version = "3", default-features = false, features = ["napi4", "tokio_rt", "dyn-symbols"] }
 napi-derive = "3"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "gzip", "deflate", "brotli"] }
 serde = { version = "1", features = ["derive"] }

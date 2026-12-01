@@ -55,7 +55,7 @@ test('SSE: an Accept: text/event-stream request streams events until stopped', a
     const files = {
       's.http': `### S\nGET http://127.0.0.1:${port}/events\nAccept: text/event-stream\n`
     }
-    await withApp({ files }, async ({ page, shot, pageErrors }) => {
+    await withApp({ files }, async ({ page, pageErrors }) => {
       await page.locator('button[title="s.http"]').click()
       const connect = page.getByRole('button', { name: /^Connect/ })
       await connect.click()
@@ -65,7 +65,6 @@ test('SSE: an Accept: text/event-stream request streams events until stopped', a
       await log.getByText('greeting', { exact: true }).waitFor()
       await log.getByText(/line one\s*line two/).waitFor()
       await page.getByRole('status').getByText('Connected').waitFor()
-      await shot('20-sse')
 
       await page.getByRole('button', { name: /^Stop/ }).click()
       await page.getByRole('status').getByText('Disconnected').waitFor()
@@ -82,7 +81,7 @@ test('WebSocket: connect, receive, send and disconnect', async () => {
   const { server, port, sockets } = await startServer()
   try {
     const files = { 'w.http': `### W\nGET ws://127.0.0.1:${port}/socket\n` }
-    await withApp({ files }, async ({ page, shot, pageErrors }) => {
+    await withApp({ files }, async ({ page, pageErrors }) => {
       await page.locator('button[title="w.http"]').click()
       const send = page.getByLabel('Message to send')
       assert.equal(await send.isDisabled(), true)
@@ -97,7 +96,6 @@ test('WebSocket: connect, receive, send and disconnect', async () => {
       await log.getByText('echo: ping', { exact: true }).waitFor()
       await log.getByText('ping', { exact: true }).waitFor()
       assert.equal(await send.inputValue(), '')
-      await shot('21-websocket')
 
       await page.getByRole('button', { name: /^Stop/ }).click()
       await page.getByRole('status').getByText('Disconnected').waitFor()

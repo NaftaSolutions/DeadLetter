@@ -25,7 +25,7 @@ const POSTMAN = JSON.stringify({
 })
 
 test('import a cURL command, import a Postman file, copy as cURL and export', async () => {
-  await withApp({}, async ({ app, page, ws, api, shot, pageErrors }) => {
+  await withApp({}, async ({ app, page, ws, api, pageErrors }) => {
     const dialog = page.getByRole('dialog', { name: 'Import & export' })
     const openDialog = async (): Promise<void> => {
       await page.getByRole('button', { name: 'Import and export' }).click()
@@ -35,7 +35,6 @@ test('import a cURL command, import a Postman file, copy as cURL and export', as
     // 1. cURL -> request opened in the editor, saved as a plain file.
     await openDialog()
     await page.getByLabel('cURL command').fill(`curl -u ada:pw -X POST '${api}/it' \\\n  -H 'X-A: 1' -d 'a=1&b=2'`)
-    await shot('12-import-curl')
     await page.getByRole('button', { name: 'Import request' }).click()
     await dialog.waitFor({ state: 'hidden' })
     const url = page.getByLabel('Request URL')
@@ -56,7 +55,6 @@ test('import a cURL command, import a Postman file, copy as cURL and export', as
     await dialog.getByText(/Imported 2 requests from Postman into/).waitFor({ timeout: 8000 })
     await dialog.getByText(/scripts, which are not imported/).waitFor()
     await dialog.getByText(/file field\(s\) were skipped/).waitFor()
-    await shot('13-import-result')
     assert.ok(existsSync(join(ws, 'Shop', 'Users', 'List.http')))
     assert.match(read(join(ws, 'Shop', 'Users', 'List.http')), /Authorization: Bearer abc\n/)
     assert.match(read(join(ws, '.deadletter', 'environments', 'Shop.json')), /https:\/\/shop\.test/)
@@ -70,7 +68,10 @@ test('import a cURL command, import a Postman file, copy as cURL and export', as
     await page.locator('button[title="Shop/Users/List.http"]').click()
     await eventually(async () => (await url.inputValue()).startsWith('{{baseUrl}}/users'), 'List opened')
     await page.getByRole('button', { name: 'Copy cURL' }).click()
-    const curl = await app.evaluate(({ clipboard }) => clipboard.readText())
+    const curl = await eventually(async () => {
+      const text = await app.evaluate(({ clipboard }) => clipboard.readText())
+      return text.startsWith('curl') ? text : ''
+    }, 'cURL command on the clipboard')
     assert.match(curl, /'https:\/\/shop\.test\/users\?page=1'/)
     assert.match(curl, /-H 'Authorization: Bearer abc'/)
 
@@ -91,7 +92,7 @@ test('import a cURL command, import a Postman file, copy as cURL and export', as
 })
 
 test('import errors are explained and cancelling changes nothing', async () => {
-  await withApp({}, async ({ app, page, ws, shot }) => {
+  await withApp({}, async ({ app, page, ws }) => {
     const dialog = page.getByRole('dialog', { name: 'Import & export' })
     await page.getByRole('button', { name: 'Import and export' }).click()
 
@@ -106,7 +107,6 @@ test('import errors are explained and cancelling changes nothing', async () => {
     }, file)
     await page.getByRole('button', { name: 'Choose file…' }).click()
     await dialog.getByRole('alert').getByText(/has no "paths"/).waitFor()
-    await shot('14-import-error')
 
     await app.evaluate(({ dialog }) => {
       dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] })
