@@ -97,16 +97,25 @@ export async function withApp(opts: Options, fn: (ctx: Ctx) => Promise<void>): P
     const pageErrors: string[] = []
     page.on('pageerror', (e) => pageErrors.push(String(e)))
     page.on('console', (m) => m.type() === 'error' && pageErrors.push(m.text()))
-    page.on('dialog', (d) => d.accept().catch(() => {}))
+    // Shorter than the test timeout, so a stuck step fails naming itself.
+    page.setDefaultTimeout(15_000)
     await page.waitForSelector('[role=tree]')
+    // Always confirm. A native confirm box can block the window where nothing can dismiss it.
+    await page.evaluate(() => {
+      window.confirm = () => true
+    })
     await fn({ app, page, ws, userData, api: `http://127.0.0.1:${port}`, pageErrors })
   } finally {
-    // A dirty window pops a native "discard?" box on close; never let a test hang on it.
-    await app.evaluate(({ dialog }) => {
-      dialog.showMessageBoxSync = () => 0
-    }).catch(() => {})
-    await Promise.race([app.close(), sleep(5000)])
-    proc.kill()
+    // A dirty window pops a native "discard?" box on close; never let a test hang on it, or on
+    // an app that has stopped responding.
+    const quit = app
+      .evaluate(({ dialog }) => {
+        dialog.showMessageBoxSync = () => 0
+      })
+      .then(() => app.close())
+      .catch(() => {})
+    await Promise.race([quit, sleep(5000)])
+    proc.kill('SIGKILL')
     server.close()
     rmSync(root, { recursive: true, force: true })
   }

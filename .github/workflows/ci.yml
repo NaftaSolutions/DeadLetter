@@ -107,10 +107,12 @@ jobs:
 
       - name: End-to-end tests
         if: runner.os != 'Linux'
+        timeout-minutes: 15
         run: pnpm --filter @deadletter/desktop test:e2e
       # Linux runners have no display, and Ubuntu's AppArmor blocks Electron's sandbox by default.
       - name: End-to-end tests (virtual display)
         if: runner.os == 'Linux'
+        timeout-minutes: 15
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           xvfb-run --auto-servernum pnpm --filter @deadletter/desktop test:e2e
