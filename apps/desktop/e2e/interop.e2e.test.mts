@@ -68,7 +68,10 @@ test('import a cURL command, import a Postman file, copy as cURL and export', as
     await page.locator('button[title="Shop/Users/List.http"]').click()
     await eventually(async () => (await url.inputValue()).startsWith('{{baseUrl}}/users'), 'List opened')
     await page.getByRole('button', { name: 'Copy cURL' }).click()
-    const curl = await app.evaluate(({ clipboard }) => clipboard.readText())
+    const curl = await eventually(async () => {
+      const text = await app.evaluate(({ clipboard }) => clipboard.readText())
+      return text.startsWith('curl') ? text : ''
+    }, 'cURL command on the clipboard')
     assert.match(curl, /'https:\/\/shop\.test\/users\?page=1'/)
     assert.match(curl, /-H 'Authorization: Bearer abc'/)
 

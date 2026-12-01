@@ -31,7 +31,11 @@ test('multipart form-data: text fields are sent with CRLF boundaries and reopen 
     // The echo shows the raw body JSON-escaped; copy it (Monaco wraps long lines) and check every
     // line break reached the server as CRLF.
     await page.getByRole('button', { name: 'Copy', exact: true }).click()
-    const shown = await app.evaluate(({ clipboard }) => clipboard.readText())
+    // The clipboard write is asynchronous, so wait for it to land.
+    const shown = await eventually(async () => {
+      const text = await app.evaluate(({ clipboard }) => clipboard.readText())
+      return text.includes('DeadLetterFormBoundary') ? text : ''
+    }, 'response body on the clipboard')
     assert.match(shown, /name=\\"title\\"\\r\\n\\r\\ntwo words\\r\\n/)
     assert.match(shown, /name=\\"id\\"\\r\\n\\r\\n7\\r\\n/)
     assert.match(shown, /----DeadLetterFormBoundary--\\r\\n/)
