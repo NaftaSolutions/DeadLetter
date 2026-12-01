@@ -6,6 +6,7 @@
   "author": "Nafta Solutions LLC",
   "repository": { "type": "git", "url": "git+https://github.com/NaftaSolutions/DeadLetter.git" },
   "main": "./out/main/index.js",
+  "desktopName": "deadletter.desktop",
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",

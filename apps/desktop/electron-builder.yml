@@ -35,6 +35,10 @@ mac:
   hardenedRuntime: false
 linux:
   target: AppImage
+  # Otherwise derived from the package name, whose "@" electron-builder rejects.
+  executableName: deadletter
+  # Names the .desktop entry after "desktopName" in package.json, so docks match the window to it.
+  syncDesktopName: true
   artifactName: ${productName}-${version}-${arch}.${ext}
   icon: build/icon.png
   category: Development
