@@ -1,3 +1,4 @@
+import { once } from 'node:events'
 import { createRequire } from 'node:module'
 import { createServer, type Server } from 'node:http'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -44,6 +45,15 @@ interface Options {
   preferredFormat?: 'json' | 'http'
   /** Extra environment for the app, e.g. a fake home directory. */
   env?: Record<string, string>
+}
+
+/** Windows keeps files locked briefly after Electron exits; a leftover temp folder must not fail a test. */
+function removeTemp(dir: string): void {
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  } catch (e) {
+    console.warn(`Could not remove ${dir}: ${String(e)}`)
+  }
 }
 
 /** Starts the built app against a temp workspace + local API, runs `fn`, always cleans up. */
@@ -115,8 +125,10 @@ export async function withApp(opts: Options, fn: (ctx: Ctx) => Promise<void>): P
       .then(() => app.close())
       .catch(() => {})
     await Promise.race([quit, sleep(5000)])
+    const exited = proc.exitCode !== null || proc.signalCode !== null ? Promise.resolve() : once(proc, 'exit')
     proc.kill('SIGKILL')
+    await Promise.race([exited, sleep(5000)])
     server.close()
-    rmSync(root, { recursive: true, force: true })
+    removeTemp(root)
   }
 }
