@@ -26,6 +26,11 @@ on:
   workflow_dispatch:
   # The release workflow runs these checks before it builds anything.
   workflow_call:
+    inputs:
+      ref:
+        description: Commit to test instead of the one that triggered the caller.
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -40,7 +45,10 @@ env:
 jobs:
   changes:
     name: Detect changes
-    if: ${{ !github.event.pull_request.draft }}
+    # Merging a release changes only version numbers, and the release workflow tests that commit.
+    if: >-
+      !github.event.pull_request.draft &&
+      !contains(github.event.head_commit.message, 'chore: prepare release')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -48,14 +56,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           # The pull request's merge commit and its base.
           fetch-depth: 2
           persist-credentials: false
       - id: diff
         shell: bash
+        env:
+          CALLED_REF: ${{ inputs.ref }}
         run: |
           code=true
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+          # A caller naming a commit (a release) always gets the full run.
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ -z "$CALLED_REF" ]; then
             files=$(git diff --name-only HEAD^1 HEAD)
             # Skip only if every changed file is documentation.
             if ! grep -qvE '\.md$|^LICENSE$|^assets/screenshots/' <<< "$files"; then
@@ -78,6 +90,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: ./.github/actions/setup
 

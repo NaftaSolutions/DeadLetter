@@ -103,12 +103,11 @@ Each script builds the Rust engine first. The engine is native, so package on th
 
 ## Releases
 
-GitHub Actions checks every pull request on Linux, Windows and macOS (Apple Silicon and Intel). Installers are built only for releases:
+GitHub Actions checks every pull request on Linux, Windows and macOS (Apple Silicon and Intel). Releases are automated:
 
-1. Set `version` in `apps/desktop/package.json` and commit it.
-2. Tag that commit `v<version>` and push the tag.
-3. The Release workflow tests it, builds Windows installers and Linux AppImages (x64 and ARM64) plus macOS dmgs (Apple Silicon and Intel), and attaches them with SHA-256 checksums to a **draft** release.
-4. Review the draft and publish it.
+1. A change users will notice is merged with a [change file](CONTRIBUTING.md#change-files).
+2. A release pull request appears (or updates), with the next version and changelog.
+3. Merging it tests that commit, builds Windows installers and Linux AppImages (x64 and ARM64) plus macOS dmgs (Apple Silicon and Intel), and publishes them with SHA-256 checksums as a GitHub release.
 
 To try the builds without releasing, run the Release workflow by hand from the Actions tab and download its artifacts.
 

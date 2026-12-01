@@ -1,42 +1,33 @@
 name: Release
 
-# Pushing a v* tag tests, builds installers and drafts a GitHub release for a human to publish.
-# A manual run does the same but stops at downloadable workflow artifacts.
+# Runs when the release pull request is merged: tests that exact commit, builds every installer,
+# then tags it and publishes the GitHub release. A manual run only builds the installers.
 on:
-  push:
-    tags: ['v*']
+  pull_request:
+    types: [closed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.event.pull_request.head.ref || github.ref }}
   cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  version:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # Installer names and the app's own version come from package.json, not from the tag.
-      - name: Tag matches the app version
-        if: github.ref_type == 'tag'
-        run: |
-          expected="v$(node -p "require('./apps/desktop/package.json').version")"
-          if [ "$GITHUB_REF_NAME" != "$expected" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match apps/desktop/package.json ($expected)"
-            exit 1
-          fi
-
   checks:
-    needs: version
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged &&
+      github.event.pull_request.head.ref == 'changeset-release/main' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
     uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
 
   build:
     needs: checks
@@ -57,6 +48,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
           persist-credentials: false
       # No compiler cache: released binaries are built from a clean state.
       - uses: ./.github/actions/setup
@@ -73,25 +65,30 @@ jobs:
           # The release keeps its own copy.
           retention-days: 7
 
-  draft:
-    if: github.ref_type == 'tag'
+  publish:
+    name: Publish GitHub release
+    if: github.event_name == 'pull_request'
     needs: build
     runs-on: ubuntu-latest
-    # The only job that can write to the repository; it runs no project or third-party code.
+    timeout-minutes: 15
+    # The only job here that can write to the repository.
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: installers
+          pattern: DeadLetter-*
+          path: dist
           merge-multiple: true
       - name: Checksums
-        working-directory: installers
-        run: sha256sum * > SHA256SUMS.txt
-      - name: Draft the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" installers/* \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes \
-            --title "DeadLetter $GITHUB_REF_NAME"
+        working-directory: dist
+        run: sha256sum DeadLetter-* > SHA256SUMS.txt
+      - uses: ./.github/actions/install-knope
+      # Tags the commit and publishes the release with everything in dist/.
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: knope release
