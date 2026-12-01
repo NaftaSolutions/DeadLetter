@@ -1,6 +1,11 @@
 name: Set up toolchain
 description: pnpm, Node, Rust and the project's dependencies (the repository must already be checked out).
 
+inputs:
+  rust-cache:
+    description: Restore and save compiled Rust dependencies.
+    default: 'true'
+
 runs:
   using: composite
   steps:
@@ -10,8 +15,10 @@ runs:
       with:
         node-version: 26
         cache: pnpm
+    # Installs the toolchain pinned in rust-toolchain.toml.
     - shell: bash
-      run: rustup component add clippy
-    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      run: rustup toolchain install
+    - if: inputs.rust-cache == 'true'
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
     - shell: bash
       run: pnpm install --frozen-lockfile

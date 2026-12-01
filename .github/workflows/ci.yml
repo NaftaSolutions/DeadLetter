@@ -1,9 +1,28 @@
 name: CI
 
+# Runs where a result can change a decision:
+#   * for pull requests, not for every push;
+#   * tests are skipped when only documentation changed;
+#   * drafts wait until they are marked ready;
+#   * a newer commit cancels the run for the older one.
+#
+# Branch protection should require only the `CI passed` job. Do not add a path
+# filter to `pull_request`: a workflow that never starts reports no status, which
+# would leave a required check pending forever.
 on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  # Pull requests can only reuse caches saved on main, so main is built when
+  # dependencies or the toolchain change.
   push:
     branches: [main]
-  pull_request:
+    paths:
+      - Cargo.lock
+      - pnpm-lock.yaml
+      - rust-toolchain.toml
+      - .github/actions/setup/**
+      - .github/workflows/ci.yml
   workflow_dispatch:
   # The release workflow runs these checks before it builds anything.
   workflow_call:
@@ -13,10 +32,42 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
 
 jobs:
+  changes:
+    name: Detect changes
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The pull request's merge commit and its base.
+          fetch-depth: 2
+          persist-credentials: false
+      - id: diff
+        shell: bash
+        run: |
+          code=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            files=$(git diff --name-only HEAD^1 HEAD)
+            # Skip only if every changed file is documentation.
+            if ! grep -qvE '\.md$|^LICENSE$|^assets/screenshots/' <<< "$files"; then
+              code=false
+            fi
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
   test:
+    name: Lint and test (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -50,3 +101,20 @@ jobs:
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           xvfb-run --auto-servernum pnpm --filter @deadletter/desktop test:e2e
+
+  passed:
+    name: CI passed
+    needs: [changes, test]
+    # `always()` so that a failed dependency fails this job instead of skipping
+    # it, since a skipped required check counts as success.
+    if: always() && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to have passed or been skipped
+        env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          [ "$FAILED" = false ]

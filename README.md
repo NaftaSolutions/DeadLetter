@@ -17,7 +17,7 @@ Released under the [MIT license](LICENSE). Contributions welcome, see [CONTRIBUT
 
 ## Development
 
-Prerequisites: Node 22.18+, pnpm, Rust (stable) + MSVC build tools on Windows.
+Prerequisites: Node 22.18+, pnpm, Rust via rustup (the version is pinned in `rust-toolchain.toml`) + MSVC build tools on Windows.
 
 ```sh
 pnpm install
@@ -103,7 +103,7 @@ Each script builds the Rust engine first. The engine is native, so package on th
 
 ## Releases
 
-GitHub Actions checks every pull request and every push to `main` on Linux, Windows and macOS (Apple Silicon and Intel). Installers are built only for releases:
+GitHub Actions checks every pull request on Linux, Windows and macOS (Apple Silicon and Intel). Installers are built only for releases:
 
 1. Set `version` in `apps/desktop/package.json` and commit it.
 2. Tag that commit `v<version>` and push the tag.

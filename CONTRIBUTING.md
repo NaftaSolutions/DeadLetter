@@ -12,7 +12,7 @@ These are not negotiable, because they are what the project is for:
 
 ## Setup
 
-Prerequisites: Node 22.18+, pnpm, stable Rust (plus MSVC build tools on Windows).
+Prerequisites: Node 22.18+, pnpm, Rust via rustup, which picks up the pinned toolchain (plus MSVC build tools on Windows).
 
 ```sh
 pnpm install
@@ -32,7 +32,7 @@ pnpm test:e2e       # drives the real app with Playwright
 ## Pull requests
 
 - One focused change per PR, with tests.
-- CI runs the typecheck, Clippy (`cargo clippy --workspace -- -D warnings`), unit and e2e tests on Linux, Windows and macOS (Apple Silicon and Intel). Running `pnpm typecheck`, `pnpm test` and `pnpm test:e2e` locally first saves a round trip.
+- CI runs the typecheck, Clippy (`cargo clippy --workspace -- -D warnings`), unit and e2e tests on Linux, Windows and macOS (Apple Silicon and Intel), summed up in the `CI passed` check. Drafts and documentation-only changes skip the tests. Running `pnpm typecheck`, `pnpm test` and `pnpm test:e2e` locally first saves a round trip.
 - Commit messages: a short lowercase summary of the change.
 
 ## AI contributions
