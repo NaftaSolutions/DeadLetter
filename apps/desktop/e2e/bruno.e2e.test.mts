@@ -7,7 +7,7 @@ import { withApp } from './harness.mts'
 const read = (p: string): string => readFileSync(p, 'utf8')
 
 test('imports a Bruno collection folder with inherited auth and environments', async () => {
-  await withApp({}, async ({ app, page, ws, shot, pageErrors }) => {
+  await withApp({}, async ({ app, page, ws, pageErrors }) => {
     const bruno = join(dirname(ws), 'shop-bruno')
     const put = (rel: string, text: string): void => {
       mkdirSync(dirname(join(bruno, rel)), { recursive: true })
@@ -27,7 +27,6 @@ test('imports a Bruno collection folder with inherited auth and environments', a
     await dialog.getByRole('button', { name: 'Bruno folder…' }).click()
     await dialog.getByText(/Imported 1 request from Bruno into/).waitFor({ timeout: 8000 })
     await dialog.getByText(/which are not imported/).waitFor()
-    await shot('16-import-bruno')
 
     const file = join(ws, 'Shop', 'Users', 'List.http')
     assert.ok(existsSync(file))

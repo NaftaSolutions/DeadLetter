@@ -1,17 +1,20 @@
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { test } from 'node:test'
+import { configPath } from '../src/main/mcpClients.ts'
 import { withApp } from './harness.mts'
 
 test('mcp install: registers with Cursor and VS Code in a fake home, keeps other servers, refuses unsafe files', async () => {
   const home = mkdtempSync(join(tmpdir(), 'deadletter-home-'))
   const appData = join(home, 'AppData', 'Roaming')
   const cursorFile = join(home, '.cursor', 'mcp.json')
-  const vscodeFile = join(appData, 'Code', 'User', 'mcp.json')
+  // Linux resolves VS Code's folder through XDG_CONFIG_HOME, which must point into the fake home too.
+  process.env['XDG_CONFIG_HOME'] = join(home, '.config')
+  const vscodeFile = configPath('vscode', process.platform, home, appData)
   mkdirSync(join(home, '.cursor'), { recursive: true })
-  mkdirSync(join(appData, 'Code', 'User'), { recursive: true })
+  mkdirSync(dirname(vscodeFile), { recursive: true })
   writeFileSync(cursorFile, JSON.stringify({ mcpServers: { other: { url: 'http://elsewhere/mcp' } } }))
   // VS Code files often hold comments; rewriting would delete them, so the app must refuse.
   const commented = '{\n  // my servers\n  "servers": {}\n}\n'

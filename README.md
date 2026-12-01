@@ -17,7 +17,7 @@ Released under the [MIT license](LICENSE). Contributions welcome, see [CONTRIBUT
 
 ## Development
 
-Prerequisites: Node 20+, pnpm, Rust (stable) + MSVC build tools on Windows.
+Prerequisites: Node 22.18+, pnpm, Rust (stable) + MSVC build tools on Windows.
 
 ```sh
 pnpm install
@@ -99,7 +99,18 @@ pnpm package:linux   # AppImage
 pnpm package:dir     # unpacked app only, fastest way to check a build
 ```
 
-Each script builds the Rust engine first. The engine is native, so package on the OS you are targeting (cross-packaging is not supported). Nothing is published or signed; builds are unsigned, so Windows SmartScreen and macOS Gatekeeper will warn. electron-builder downloads its Electron and installer tooling from GitHub on the first run.
+Each script builds the Rust engine first. The engine is native, so package on the OS you are targeting (cross-packaging is not supported). Local packaging publishes nothing. There is no code-signing certificate or notarization (macOS builds are only ad-hoc signed), so Windows SmartScreen and macOS Gatekeeper will warn; on macOS, allow the app under System Settings > Privacy & Security > Open Anyway. electron-builder downloads its Electron and installer tooling from GitHub on the first run.
+
+## Releases
+
+GitHub Actions checks every pull request and every push to `main` on Linux, Windows and macOS (Apple Silicon and Intel). Installers are built only for releases:
+
+1. Set `version` in `apps/desktop/package.json` and commit it.
+2. Tag that commit `v<version>` and push the tag.
+3. The Release workflow tests it, builds Windows installers and Linux AppImages (x64 and ARM64) plus macOS dmgs (Apple Silicon and Intel), and attaches them with SHA-256 checksums to a **draft** release.
+4. Review the draft and publish it.
+
+To try the builds without releasing, run the Release workflow by hand from the Actions tab and download its artifacts.
 
 ## Tests
 
@@ -108,4 +119,4 @@ pnpm test        # Rust unit tests (formats, storage, substitution) and renderer
 pnpm test:e2e    # builds, then drives the real Electron app with Playwright (apps/desktop/e2e)
 ```
 
-The e2e suite uses temp workspaces and a local HTTP server, needs no browser download, and writes screenshots to `apps/desktop/test-results/` (git-ignored).
+The e2e suite uses temp workspaces and a local HTTP server, and needs no browser download.

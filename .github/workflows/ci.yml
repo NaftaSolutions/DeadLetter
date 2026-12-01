@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  # The release workflow runs these checks before it builds anything.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        # macos-latest is Apple Silicon.
+        os: [ubuntu-latest, windows-latest, macos-latest, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+
+      # Also generates the engine's index.d.ts, which the typecheck needs.
+      - name: Build engine
+        run: pnpm build:engine
+      - name: Typecheck
+        run: pnpm typecheck
+      # Library only: napi exports look like dead code in test builds.
+      - name: Clippy
+        run: cargo clippy --workspace --locked -- -D warnings
+      - name: Unit tests
+        run: pnpm test
+
+      - name: End-to-end tests
+        if: runner.os != 'Linux'
+        run: pnpm --filter @deadletter/desktop test:e2e
+      # Linux runners have no display, and Ubuntu's AppArmor blocks Electron's sandbox by default.
+      - name: End-to-end tests (virtual display)
+        if: runner.os == 'Linux'
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          xvfb-run --auto-servernum pnpm --filter @deadletter/desktop test:e2e

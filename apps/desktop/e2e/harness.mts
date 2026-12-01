@@ -9,7 +9,6 @@ import { _electron, type ElectronApplication, type Page } from 'playwright-core'
 const here = dirname(fileURLToPath(import.meta.url))
 const desktopDir = resolve(here, '..')
 const electronPath = createRequire(import.meta.url)('electron') as string
-export const screenshotDir = join(desktopDir, 'test-results')
 
 export const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
@@ -38,7 +37,6 @@ export interface Ctx {
   /** Base URL of a local echo server for Send tests. */
   api: string
   pageErrors: string[]
-  shot: (name: string) => Promise<void>
 }
 
 interface Options {
@@ -101,11 +99,7 @@ export async function withApp(opts: Options, fn: (ctx: Ctx) => Promise<void>): P
     page.on('console', (m) => m.type() === 'error' && pageErrors.push(m.text()))
     page.on('dialog', (d) => d.accept().catch(() => {}))
     await page.waitForSelector('[role=tree]')
-    mkdirSync(screenshotDir, { recursive: true })
-    const shot = async (name: string): Promise<void> => {
-      await page.screenshot({ path: join(screenshotDir, `${name}.png`) })
-    }
-    await fn({ app, page, ws, userData, api: `http://127.0.0.1:${port}`, pageErrors, shot })
+    await fn({ app, page, ws, userData, api: `http://127.0.0.1:${port}`, pageErrors })
   } finally {
     // A dirty window pops a native "discard?" box on close; never let a test hang on it.
     await app.evaluate(({ dialog }) => {

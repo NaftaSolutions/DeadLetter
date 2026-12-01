@@ -7,7 +7,7 @@ import { eventually, withApp } from './harness.mts'
 const read = (p: string): string => readFileSync(p, 'utf8')
 
 test('auth helper writes the Authorization header and Basic credentials are encoded on send', async () => {
-  await withApp({ files: { 'r.http': '### R\nGET http://x\n' } }, async ({ page, ws, api, shot, pageErrors }) => {
+  await withApp({ files: { 'r.http': '### R\nGET http://x\n' } }, async ({ page, ws, api, pageErrors }) => {
     await page.locator('button[title="r.http"]').click()
     const url = page.getByLabel('Request URL')
     await eventually(async () => (await url.inputValue()) === 'http://x', 'request opened')
@@ -18,7 +18,6 @@ test('auth helper writes the Authorization header and Basic credentials are enco
     await page.getByLabel('Auth type').selectOption('basic')
     await page.getByLabel('Username').fill('ada')
     await page.getByLabel('Password').fill('p w')
-    await shot('09-auth-basic')
 
     // The helper is just a view over the header, so it shows up there too.
     await request.getByRole('tab', { name: /^Headers/ }).click()
@@ -45,7 +44,7 @@ test('auth helper writes the Authorization header and Basic credentials are enco
 })
 
 test('urlencoded form body sends encoded fields and keeps the file readable', async () => {
-  await withApp({ files: { 'r.http': '### R\nPOST http://x\n' } }, async ({ page, ws, api, shot, pageErrors }) => {
+  await withApp({ files: { 'r.http': '### R\nPOST http://x\n' } }, async ({ page, ws, api, pageErrors }) => {
     await page.locator('button[title="r.http"]').click()
     const url = page.getByLabel('Request URL')
     await eventually(async () => (await url.inputValue()) === 'http://x', 'request opened')
@@ -57,7 +56,6 @@ test('urlencoded form body sends encoded fields and keeps the file readable', as
     await page.getByLabel('Field 1 value').fill('a b&c')
     await page.getByLabel('Field 2 name').fill('tok')
     await page.getByLabel('Field 2 value').fill('{{missing}}')
-    await shot('10-body-form')
 
     await page.getByRole('button', { name: /^Send/ }).click()
     await page.getByText(/Undefined variable: \{\{missing\}\}/).waitFor({ timeout: 8000 })
@@ -78,7 +76,7 @@ test('urlencoded form body sends encoded fields and keeps the file readable', as
 })
 
 test('graphql body is stored as the standard JSON envelope and reopens in GraphQL mode', async () => {
-  await withApp({ files: { 'g.http': '### G\nPOST http://x\n' } }, async ({ page, ws, api, shot, pageErrors }) => {
+  await withApp({ files: { 'g.http': '### G\nPOST http://x\n' } }, async ({ page, ws, api, pageErrors }) => {
     await page.locator('button[title="g.http"]').click()
     const url = page.getByLabel('Request URL')
     await eventually(async () => (await url.inputValue()) === 'http://x', 'request opened')
@@ -92,7 +90,6 @@ test('graphql body is stored as the standard JSON envelope and reopens in GraphQ
     await page.getByRole('alert').filter({ hasText: /not valid JSON/ }).waitFor()
     await page.getByLabel('GraphQL variables').fill('{ "id": 7 }')
     await page.getByRole('alert').filter({ hasText: /not valid JSON/ }).waitFor({ state: 'hidden' })
-    await shot('11-body-graphql')
 
     await page.getByRole('button', { name: /^Send/ }).click()
     await page.getByTestId('code-viewer').getByText(/"type":\s"application\/json"/).waitFor({ timeout: 8000 })

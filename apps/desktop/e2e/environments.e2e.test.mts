@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { eventually, withApp } from './harness.mts'
 
 test('environment variables are substituted on send and secrets stay out of the shared file', async () => {
-  await withApp({ files: { 'r.http': '### R\nGET http://x\n' } }, async ({ page, ws, api, shot, pageErrors }) => {
+  await withApp({ files: { 'r.http': '### R\nGET http://x\n' } }, async ({ page, ws, api, pageErrors }) => {
     await page.getByRole('button', { name: 'Manage environments' }).click()
     await page.getByRole('button', { name: 'New', exact: true }).click()
     await page.getByLabel('New environment name').fill('Staging')
@@ -17,7 +17,6 @@ test('environment variables are substituted on send and secrets stay out of the 
     await page.getByLabel('Variable 2 name').fill('seg')
     await page.getByLabel('Variable 2 value').fill('hunter2')
     await page.getByLabel('Variable 2 secret').click()
-    await shot('05-environment-dialog')
     await page.getByRole('button', { name: 'Save', exact: true }).click()
 
     const dir = join(ws, '.deadletter', 'environments')
@@ -36,7 +35,6 @@ test('environment variables are substituted on send and secrets stay out of the 
     await url.fill('{{base}}/{{seg}}')
     await page.getByRole('button', { name: /^Send/ }).click()
     await page.getByText(/"path":\s?"\/hunter2"/).waitFor({ timeout: 8000 })
-    await shot('06-substituted-response')
 
     await url.fill('{{base}}/{{nope}}')
     await page.getByRole('button', { name: /^Send/ }).click()

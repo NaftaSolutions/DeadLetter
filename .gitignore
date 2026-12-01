@@ -6,4 +6,3 @@ target/
 crates/engine/index.js
 crates/engine/index.d.ts
 *.log
-test-results/
