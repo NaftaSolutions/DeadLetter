@@ -1,10 +1,13 @@
 {
   "name": "@deadletter/desktop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "license": "MIT",
   "author": "Nafta Solutions LLC",
-  "repository": { "type": "git", "url": "git+https://github.com/NaftaSolutions/DeadLetter.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NaftaSolutions/DeadLetter.git"
+  },
   "main": "./out/main/index.js",
   "desktopName": "deadletter.desktop",
   "scripts": {
