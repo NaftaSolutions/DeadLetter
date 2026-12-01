@@ -35,6 +35,8 @@ mac:
   hardenedRuntime: false
 linux:
   target: AppImage
+  # Otherwise derived from the package name, whose "@" electron-builder rejects.
+  executableName: deadletter
   artifactName: ${productName}-${version}-${arch}.${ext}
   icon: build/icon.png
   category: Development
