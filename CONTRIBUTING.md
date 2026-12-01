@@ -32,7 +32,7 @@ pnpm test:e2e       # drives the real app with Playwright
 ## Pull requests
 
 - One focused change per PR, with tests.
-- CI runs the typecheck, Clippy (`cargo clippy --workspace -- -D warnings`), unit and e2e tests on Linux, Windows and macOS (Apple Silicon and Intel), summed up in the `CI passed` check. Drafts and documentation-only changes skip the tests. Running `pnpm typecheck`, `pnpm test` and `pnpm test:e2e` locally first saves a round trip.
+- CI runs the typecheck, Clippy (`cargo clippy --workspace -- -D warnings`), unit and e2e tests on Linux, Windows and macOS (Apple Silicon and Intel), summed up in the `CI passed` check, which `main` requires. Drafts and documentation-only changes skip the tests. Running `pnpm typecheck`, `pnpm test` and `pnpm test:e2e` locally first saves a round trip.
 - Commit messages: a short lowercase summary of the change.
 
 ## Change files
@@ -55,9 +55,10 @@ Use `patch` for fixes and small additions, `minor` for new features and `major` 
 
 1. A pull request with a change file is merged into `main`.
 2. The **Release PR** workflow opens or updates a pull request from the `changeset-release/main` branch. It bumps the version, updates `CHANGELOG.md` and deletes the change files. Later changes accumulate in the same pull request. Do not push to that branch; it is overwritten.
-3. Merging it runs the **Release** workflow, which tests the merge commit, builds every installer, tags the commit and publishes the GitHub release.
+3. To run its required checks, choose **Approve workflows to run** on that pull request. GitHub holds them back because a workflow opened it.
+4. Merging it runs the **Release** workflow, which tests the merge commit, builds every installer, tags the commit and publishes the GitHub release.
 
-GitHub holds back checks on a pull request opened by a workflow until someone chooses **Approve workflows to run**; the release is tested after the merge either way. If a release run fails, use **Re-run failed jobs** and delete any draft release it left behind first.
+Nothing is published until that merge. If a release run fails, use **Re-run failed jobs** and delete any draft release it left behind first.
 
 ## AI contributions
 

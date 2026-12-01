@@ -57,6 +57,8 @@ variables = { "$version" = "Version" }
 template = """
 Merging this pull request releases version $version: the tests run, every installer is built and the release is published.
 
+Checks on this pull request wait for approval: choose **Approve workflows to run**.
+
 $changelog"""
 variables = { "$version" = "Version", "$changelog" = "ChangelogEntry" }
 
