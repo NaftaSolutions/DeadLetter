@@ -47,6 +47,14 @@ interface Options {
   env?: Record<string, string>
 }
 
+// macOS throttles a window it considers hidden, which stalls the animation frames Playwright
+// waits on before it clicks.
+const NO_THROTTLING = [
+  '--disable-renderer-backgrounding',
+  '--disable-backgrounding-occluded-windows',
+  '--disable-background-timer-throttling'
+]
+
 /** Windows keeps files locked briefly after Electron exits; a leftover temp folder must not fail a test. */
 function removeTemp(dir: string): void {
   try {
@@ -98,7 +106,7 @@ export async function withApp(opts: Options, fn: (ctx: Ctx) => Promise<void>): P
 
   const app = await _electron.launch({
     executablePath: electronPath,
-    args: [`--user-data-dir=${userData}`, desktopDir],
+    args: [...NO_THROTTLING, `--user-data-dir=${userData}`, desktopDir],
     env: { ...process.env, ...opts.env } as Record<string, string>
   })
   const proc = app.process()
@@ -108,7 +116,7 @@ export async function withApp(opts: Options, fn: (ctx: Ctx) => Promise<void>): P
     page.on('pageerror', (e) => pageErrors.push(String(e)))
     page.on('console', (m) => m.type() === 'error' && pageErrors.push(m.text()))
     // Shorter than the test timeout, so a stuck step fails naming itself.
-    page.setDefaultTimeout(15_000)
+    page.setDefaultTimeout(30_000)
     await page.waitForSelector('[role=tree]')
     // Always confirm. A native confirm box can block the window where nothing can dismiss it.
     await page.evaluate(() => {
